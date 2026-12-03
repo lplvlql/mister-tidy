@@ -46,5 +46,5 @@ The scripts keep their state in `scripts/`: `.cache`, `.shuffle` and `.mgl`.
 ## Check
 
 ```sh
-python3 -m unittest discover -s tests
+bash tests/test_scripts.sh
 ```
