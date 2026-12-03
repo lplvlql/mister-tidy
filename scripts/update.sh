@@ -105,9 +105,6 @@ clean_card() {
   prune "$ROOT" MiSTer menu.rbf 'MiSTer*.ini' "${CORE_NAMES[@]/%/_*.rbf}" "${ROOT_DIRS[@]}"
   prune "$ROOT/games" "${GAME_DIRS[@]}"
   prune "$ROOT/scripts" "${SCRIPTS_FILES[@]}" "${SCRIPTS_STATE[@]}"
-  find "$ROOT/games/SMS" -type f -iname '*.gg' | while IFS= read -r entry; do
-    remove "$entry"
-  done
   for banned in "${GAME_BLACKLIST[@]}"; do
     [[ ! -e "$ROOT/games/$banned" ]] || remove "$ROOT/games/$banned"
   done
@@ -228,6 +225,7 @@ build_cache() {
       SNES:sfc|SNES:smc|SNES:bin|SNES:bs) launch='SNES f 0 2' ;;
       N64:n64|N64:z64) launch='N64 f 1 1' ;;
       SMS:sms) launch='SMS f 1 1' ;;
+      SMS:gg) launch='SMS f 2 1' ;;
       MegaDrive:bin|MegaDrive:gen|MegaDrive:md) launch='MegaDrive f 1 1' ;;
       S32X:32x) launch='S32X f 1 1' ;;
       NGPC:ngp|NGPC:ngc) launch='NGPC f 1 1' ;;

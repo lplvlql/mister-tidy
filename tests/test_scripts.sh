@@ -5,7 +5,7 @@ set -eu
 set -o pipefail 2>/dev/null || true
 
 SOURCE="$(cd -- "$(dirname -- "$0")"/../scripts && pwd -P)"
-FAMILIES="GBA Gameboy MegaCD MegaDrive N64 NeoGeo-CD NES NeoGeo PSX Saturn SMS SNES TGFX16 TGFX16-CD"
+FAMILIES="GBA Gameboy MegaCD MegaDrive N64 NeoGeo-CD NES NeoGeo NGPC PSX S32X Saturn SMS SNES TGFX16 TGFX16-CD"
 STEPS="checking scripts
 tidying card
 listing games
@@ -290,7 +290,7 @@ EOF
     fi
   done
   for name in random.txt .hidden other.ini _Arcade/a.mra Atari2600_20260101.rbf \
-      games/loose.bin games/.hidden/a games/ATARI2600/a.a26 games/SMS/sub/a.Gg \
+      games/loose.bin games/.hidden/a games/ATARI2600/a.a26 \
       games/NEOGEO/gog-romsets.xml scripts/old.sh scripts/.manifest \
       scripts/.cache.tmp scripts/.log link games/link; do
     if [ -e "$CARD/$name" ] || [ -L "$CARD/$name" ]; then
@@ -337,6 +337,7 @@ NES/a.fds|
 SNES/a.sfc|
 N64/a.z64|
 SMS/a.sms|
+SMS/b.GG|
 MegaDrive/a.md|
 S32X/a.32x|
 NGPC/a.ngc|
@@ -364,6 +365,7 @@ EOF
     printf '%s\t%s\n' "SNES/a.sfc" "SNES f 0 2"
     printf '%s\t%s\n' "N64/a.z64" "N64 f 1 1"
     printf '%s\t%s\n' "SMS/a.sms" "SMS f 1 1"
+    printf '%s\t%s\n' "SMS/b.GG" "SMS f 2 1"
     printf '%s\t%s\n' "MegaDrive/a.md" "MegaDrive f 1 1"
     printf '%s\t%s\n' "S32X/a.32x" "S32X f 1 1"
     printf '%s\t%s\n' "NGPC/a.ngc" "NGPC f 1 1"
