@@ -17,7 +17,9 @@ GAME_DIRS=(
   NeoGeo-CD
   NES
   NeoGeo
+  NGPC
   PSX
+  S32X
   Saturn
   SMS
   SNES
@@ -38,7 +40,9 @@ CORE_NAMES=(
   N64
   NeoGeo
   NES
+  NGPC
   PSX
+  S32X
   Saturn
   SMS
   SNES
@@ -225,6 +229,8 @@ build_cache() {
       N64:n64|N64:z64) launch='N64 f 1 1' ;;
       SMS:sms) launch='SMS f 1 1' ;;
       MegaDrive:bin|MegaDrive:gen|MegaDrive:md) launch='MegaDrive f 1 1' ;;
+      S32X:32x) launch='S32X f 1 1' ;;
+      NGPC:ngp|NGPC:ngc) launch='NGPC f 1 1' ;;
       MegaCD:cue|MegaCD:chd) launch='MegaCD s 0 1' ;;
       NeoGeo:neo) launch='NeoGeo f 1 1' ;;
       NeoGeo-CD:cue|NeoGeo-CD:chd) launch='NeoGeo s 1 1' ;;

@@ -241,10 +241,10 @@ random.txt
 .hidden
 other.ini
 _Arcade/a.mra
-S32X_20260101.rbf
+Atari2600_20260101.rbf
 games/loose.bin
 games/.hidden/a
-games/S32X/a.32x
+games/ATARI2600/a.a26
 games/SMS/sub/a.Gg
 games/NEOGEO/gog-romsets.xml
 scripts/old.sh
@@ -289,8 +289,8 @@ EOF
       return
     fi
   done
-  for name in random.txt .hidden other.ini _Arcade/a.mra S32X_20260101.rbf \
-      games/loose.bin games/.hidden/a games/S32X/a.32x games/SMS/sub/a.Gg \
+  for name in random.txt .hidden other.ini _Arcade/a.mra Atari2600_20260101.rbf \
+      games/loose.bin games/.hidden/a games/ATARI2600/a.a26 games/SMS/sub/a.Gg \
       games/NEOGEO/gog-romsets.xml scripts/old.sh scripts/.manifest \
       scripts/.cache.tmp scripts/.log link games/link; do
     if [ -e "$CARD/$name" ] || [ -L "$CARD/$name" ]; then
@@ -338,6 +338,9 @@ SNES/a.sfc|
 N64/a.z64|
 SMS/a.sms|
 MegaDrive/a.md|
+S32X/a.32x|
+NGPC/a.ngc|
+NGPC/b.ngp|
 MegaCD/a.cue|
 NeoGeo/a.neo|
 NeoGeo-CD/a.chd|
@@ -362,6 +365,9 @@ EOF
     printf '%s\t%s\n' "N64/a.z64" "N64 f 1 1"
     printf '%s\t%s\n' "SMS/a.sms" "SMS f 1 1"
     printf '%s\t%s\n' "MegaDrive/a.md" "MegaDrive f 1 1"
+    printf '%s\t%s\n' "S32X/a.32x" "S32X f 1 1"
+    printf '%s\t%s\n' "NGPC/a.ngc" "NGPC f 1 1"
+    printf '%s\t%s\n' "NGPC/b.ngp" "NGPC f 1 1"
     printf '%s\t%s\n' "MegaCD/a.cue" "MegaCD s 0 1"
     printf '%s\t%s\n' "NeoGeo/a.neo" "NeoGeo f 1 1"
     printf '%s\t%s\n' "NeoGeo-CD/a.chd" "NeoGeo s 1 1"
@@ -381,7 +387,7 @@ test_sync_installs_wanted_files_only() (
   BASE=""; CARD=""; REMOTE=""
   trap 'rm -rf "${BASE:-}"' EXIT
   setup_fixture
-  CORES="GBA Gameboy MegaCD MegaDrive N64 NeoGeo NES PSX Saturn SMS SNES TurboGrafx16"
+  CORES="GBA Gameboy MegaCD MegaDrive N64 NeoGeo NES NGPC PSX S32X Saturn SMS SNES TurboGrafx16"
   write_file "$CARD/NES_20260101.rbf" "old"
   write_file "$CARD/nes_20260601.rbf" "old"
   for family in $CORES; do
@@ -393,16 +399,17 @@ test_sync_installs_wanted_files_only() (
   remote_new_file "linux/a dir/A?B [C].txt" >/dev/null
   remote_new_file "games/NES/A #100% + & café.bin" >/dev/null
   remote_new_file "yc.txt" >/dev/null
-  remote_new_file "_Console/S32X_20261016.rbf" >/dev/null
-  remote_new_file "games/S32X/a" >/dev/null
+  remote_new_file "_Console/Atari2600_20261016.rbf" >/dev/null
+  remote_new_file "games/ATARI2600/a" >/dev/null
   remote_new_file "games/NEOGEO/gog-romsets.xml" >/dev/null
   dist_manifest "MiSTer" "menu.rbf" "linux/a dir/A?B [C].txt" \
-    "games/NES/A #100% + & café.bin" "yc.txt" "_Console/S32X_20261016.rbf" \
-    "games/S32X/a" "games/NEOGEO/gog-romsets.xml" \
+    "games/NES/A #100% + & café.bin" "yc.txt" "_Console/Atari2600_20261016.rbf" \
+    "games/ATARI2600/a" "games/NEOGEO/gog-romsets.xml" \
     "_Console/GBA_20261016.rbf" "_Console/Gameboy_20261016.rbf" \
     "_Console/MegaCD_20261016.rbf" "_Console/MegaDrive_20261016.rbf" \
     "_Console/N64_20261016.rbf" "_Console/NeoGeo_20261016.rbf" \
-    "_Console/NES_20261016.rbf" "_Console/PSX_20261016.rbf" \
+    "_Console/NES_20261016.rbf" "_Console/NGPC_20261016.rbf" \
+    "_Console/PSX_20261016.rbf" "_Console/S32X_20261016.rbf" \
     "_Console/Saturn_20261016.rbf" "_Console/SMS_20261016.rbf" \
     "_Console/SNES_20261016.rbf" "_Console/TurboGrafx16_20261016.rbf" \
     "_Console/NES_20250101.rbf"
@@ -424,7 +431,7 @@ test_sync_installs_wanted_files_only() (
     *NeoGeo*) ;;
     *) TEST_DETAIL="$RUN_OUT" fail "games listing lacks NeoGeo" ;;
   esac
-  for name in "yc.txt" "_Console/S32X_20261016.rbf" "games/S32X/a" \
+  for name in "yc.txt" "_Console/Atari2600_20261016.rbf" "games/ATARI2600/a" \
       "games/NEOGEO/gog-romsets.xml" "saves/a"; do
     if [ -e "$CARD/$name" ]; then
       TEST_DETAIL="$RUN_OUT" fail "unwanted file present: $name"
