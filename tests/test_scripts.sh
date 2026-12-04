@@ -344,6 +344,7 @@ SNES/a.sfc|
 N64/a.z64|
 SMS/a.sms|
 SMS/b.GG|
+SMS/sub/c.gg|
 MegaDrive/a.md|
 S32X/a.32x|
 NGPC/a.ngc|
@@ -372,6 +373,7 @@ EOF
     printf '%s\t%s\n' "N64/a.z64" "N64 f 1 1"
     printf '%s\t%s\n' "SMS/a.sms" "SMS f 1 1"
     printf '%s\t%s\n' "SMS/b.GG" "SMS f 2 1"
+    printf '%s\t%s\n' "SMS/sub/c.gg" "SMS f 2 1"
     printf '%s\t%s\n' "MegaDrive/a.md" "MegaDrive f 1 1"
     printf '%s\t%s\n' "S32X/a.32x" "S32X f 1 1"
     printf '%s\t%s\n' "NGPC/a.ngc" "NGPC f 1 1"
@@ -388,6 +390,9 @@ EOF
   if ! cmp -s "$BASE/want" "$BASE/got"; then
     TEST_DETAIL="$(diff "$BASE/want" "$BASE/got")" fail "cache mapping mismatch"
   fi
+  for rel in SMS/b.GG SMS/sub/c.gg; do
+    [ -f "$CARD/games/$rel" ] || fail "update removed Game Gear game: $rel"
+  done
   pass "cache lists playable games only"
 )
 
@@ -796,12 +801,47 @@ test_shuffle_repeat_delete_handle_odd_names() (
   pass "shuffle repeat delete handle odd names"
 )
 
+test_other_families_launch_and_delete() (
+  BASE=""; CARD=""; REMOTE=""
+  trap 'rm -rf "${BASE:-}"' EXIT
+  setup_fixture
+  printf 'load_core %s\n' "$CARD/scripts/.mgl" > "$BASE/want_load"
+  while IFS='|' read -r rel core type index delay; do
+    write_file "$CARD/games/$rel"
+    printf '%s\t%s %s %s %s\n' "$rel" "$core" "$type" "$index" "$delay" > "$CARD/scripts/.cache"
+    : > "$CARD/scripts/.shuffle"
+    run_shuffle
+    expect_out "playing: $rel" "shuffle output for $rel"
+    printf '<mistergamedescription>\n  <rbf>%s</rbf>\n  <file delay="%s" type="%s" index="%s" path="%s"/>\n</mistergamedescription>\n' \
+      "$core" "$delay" "$type" "$index" "$CARD/games/$rel" > "$BASE/want_mgl"
+    cmp -s "$BASE/want_mgl" "$CARD/scripts/.mgl" ||
+      { TEST_DETAIL="$(diff "$BASE/want_mgl" "$CARD/scripts/.mgl")" fail "mgl wrong for $rel"; }
+    : > "$COMMAND"
+    run_repeat
+    cmp -s "$BASE/want_load" "$COMMAND" || { TEST_DETAIL="$RUN_OUT" fail "repeat command wrong for $rel"; }
+    run_delete
+    [ "$RUN_RC" -eq 0 ] || { TEST_DETAIL="$RUN_OUT" fail "delete failed for $rel"; }
+    [ ! -e "$CARD/games/$rel" ] || fail "delete kept $rel"
+    [ ! -e "$CARD/scripts/.mgl" ] || fail "delete kept .mgl for $rel"
+  done <<'EOF2'
+SMS/a.gg|SMS|f|2|1
+NGPC/a.ngc|NGPC|f|1|1
+S32X/a.32x|S32X|f|1|1
+EOF2
+  pass "other families launch and delete"
+)
+
 if test_bad_manifests_block_content_but_not_scripts_or_cache; then
   PASS=$((PASS + 1))
 else
   FAIL=$((FAIL + 1))
 fi
 if test_shuffle_plays_every_existing_game_before_repeating; then
+  PASS=$((PASS + 1))
+else
+  FAIL=$((FAIL + 1))
+fi
+if test_other_families_launch_and_delete; then
   PASS=$((PASS + 1))
 else
   FAIL=$((FAIL + 1))
