@@ -29,6 +29,15 @@ pass() {
   echo "ok: $1"
 }
 
+# expect_out want what: fail unless the scripts' own lines in RUN_OUT are exactly
+# want. Tool noise (curl, jq, bash) is dropped; it differs between versions.
+expect_out() {
+  got="$(printf '%s\n' "$RUN_OUT" | grep -E '^(checking|tidying|listing|updated|removed|failed|stopped|done|[0-9]+ failed|playing|deleted)' || :)"
+  if [ "$got" != "$1" ]; then
+    TEST_DETAIL="$(diff <(printf '%s\n' "$1") <(printf '%s\n' "$got"))" fail "$2"
+  fi
+}
+
 write_file() {
   mkdir -p "$(dirname -- "$1")"
   if [ $# -ge 2 ]; then
@@ -133,14 +142,14 @@ bios_manifest() {
 # Run the fixture card scripts (default ROOT) or the repo updater (side run).
 run_card() {
   set +e
-  RUN_OUT="$(bash "$CARD/scripts/update.sh" "$@" 2>&1)"
+  RUN_OUT="$(timeout 60 bash "$CARD/scripts/update.sh" "$@" 2>&1)"
   RUN_RC=$?
   set -e
 }
 
 run_repo() {
   set +e
-  RUN_OUT="$(bash "$SOURCE/update.sh" "$CARD" 2>&1)"
+  RUN_OUT="$(timeout 60 bash "$SOURCE/update.sh" "$CARD" 2>&1)"
   RUN_RC=$?
   set -e
 }
@@ -176,17 +185,14 @@ EOF
   done
   export FAKE_MOUNT=" $CARD/"
   set +e
-  RUN_OUT="$(PATH="$BASE/bin:$PATH" bash "$CARD/scripts/update.sh" 2>&1)"
+  RUN_OUT="$(PATH="$BASE/bin:$PATH" timeout 60 bash "$CARD/scripts/update.sh" 2>&1)"
   RUN_RC=$?
   set -e
   unset FAKE_MOUNT
   if [ "$RUN_RC" -eq 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "mounted card accepted"
   fi
-  case "$RUN_OUT" in
-    *unmount*) ;;
-    *) TEST_DETAIL="$RUN_OUT" fail "mount refusal mentions unmount" ;;
-  esac
+  expect_out "stopped: unmount drives inside $CARD" "mount refusal output"
   snapshot_tree "$BASE" "$AFTER"
   if ! cmp -s "$SNAP" "$AFTER"; then
     TEST_DETAIL="tree changed by mount refusal" fail "mount refusal changed tree"
@@ -486,22 +492,7 @@ test_new_updater_does_everything_in_one_run() (
   if [ "$RUN_RC" -ne 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "new updater run failed"
   fi
-  line() { printf '%s\n' "$RUN_OUT" | sed -n "${1}p"; }
-  [ "$(line 1)" = "checking scripts" ] || { TEST_DETAIL="$RUN_OUT" fail "line 1 is not checking scripts"; }
-  [ "$(line 2)" = "updated: scripts/delete.sh" ] || { TEST_DETAIL="$RUN_OUT" fail "line 2 is not delete update"; }
-  [ "$(line 3)" = "updated: scripts/repeat.sh" ] || { TEST_DETAIL="$RUN_OUT" fail "line 3 is not repeat update"; }
-  [ "$(line 4)" = "updated: scripts/shuffle.sh" ] || { TEST_DETAIL="$RUN_OUT" fail "line 4 is not shuffle update"; }
-  [ "$(line 5)" = "updated: scripts/update.sh" ] || { TEST_DETAIL="$RUN_OUT" fail "line 5 is not updater update"; }
-  [ "$(line 6)" = "checking scripts" ] || { TEST_DETAIL="$RUN_OUT" fail "line 6 is not handover checking scripts"; }
-  [ "$(line 7)" = "tidying v2" ] || { TEST_DETAIL="$RUN_OUT" fail "line 7 is not tidying v2"; }
-  case "$RUN_OUT" in
-    *"removed: junk"*) ;;
-    *) TEST_DETAIL="$RUN_OUT" fail "output lacks removed: junk" ;;
-  esac
-  case "$RUN_OUT" in
-    *done) ;;
-    *) TEST_DETAIL="$RUN_OUT" fail "output does not end with done" ;;
-  esac
+  expect_out "$(printf 'checking scripts\nupdated: scripts/delete.sh\nupdated: scripts/repeat.sh\nupdated: scripts/shuffle.sh\nupdated: scripts/update.sh\nchecking scripts\ntidying v2\nremoved: junk\nlisting games\nchecking system\nupdated: menu.rbf\nchecking cores\nchecking game files\nupdated: games/NES/boot0.rom\ndone')" "new updater output"
   if [ ! -x "$CARD/scripts/update.sh" ]; then
     fail "handed-over update.sh is not executable"
   fi
@@ -517,16 +508,13 @@ test_new_updater_does_everything_in_one_run() (
   printf '#!/bin/bash\nexit 127\n' > "$BASE/bin/cmp"
   chmod 755 "$BASE/bin/cmp"
   set +e
-  RUN_OUT="$(PATH="$BASE/bin:$PATH" bash "$CARD/scripts/update.sh" 2>&1)"
+  RUN_OUT="$(PATH="$BASE/bin:$PATH" timeout 60 bash "$CARD/scripts/update.sh" 2>&1)"
   RUN_RC=$?
   set -e
   if [ "$RUN_RC" -ne 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "run without cmp failed"
   fi
-  case "$RUN_OUT" in
-    *done) ;;
-    *) TEST_DETAIL="$RUN_OUT" fail "run without cmp does not end with done" ;;
-  esac
+  expect_out "$(printf 'checking scripts\nupdated: scripts/delete.sh\nupdated: scripts/repeat.sh\nupdated: scripts/shuffle.sh\nupdated: scripts/update.sh\nchecking scripts\nupdated: scripts/delete.sh\nupdated: scripts/repeat.sh\nupdated: scripts/shuffle.sh\nupdated: scripts/update.sh\ntidying v2\nlisting games\nchecking system\nchecking cores\nchecking game files\ndone')" "run without cmp output"
   pass "new updater does everything in one run"
 )
 
@@ -566,10 +554,7 @@ test_failed_files_keep_their_originals() (
   if [ "$RUN_RC" -eq 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "failed-files run unexpectedly succeeded"
   fi
-  case "$RUN_OUT" in
-    *"6 failed"*) ;;
-    *) TEST_DETAIL="$RUN_OUT" fail "output lacks 6 failed" ;;
-  esac
+  expect_out "$(printf 'checking scripts\nfailed: scripts/delete.sh\nupdated: scripts/repeat.sh\nupdated: scripts/shuffle.sh\nfailed: scripts/update.sh\ntidying card\nlisting games\nchecking system\nfailed: MiSTer\nfailed: linux/a\nchecking cores\nfailed: NES_20261016.rbf\nchecking game files\nupdated: games/NES/a\nfailed: games/NES/b\nupdated: games/NES/boot0.rom\n6 failed')" "failed-files output"
   for name in MiSTer linux/a NES_20260101.rbf games/NES/b scripts/delete.sh scripts/update.sh; do
     if [ "$(cat "$CARD/$name")" != "old" ]; then
       TEST_DETAIL="$RUN_OUT" fail "original not preserved: $name"
@@ -612,12 +597,7 @@ test_unsafe_manifest_paths_are_refused() (
   if [ "$RUN_RC" -eq 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "unsafe-paths run unexpectedly succeeded"
   fi
-  for path in "games/NES/../../saves/keep" "linux/../../outside/keep.nes" "linux/link/keep.nes"; do
-    case "$RUN_OUT" in
-      *"failed: $path (unsafe path)"*) ;;
-      *) TEST_DETAIL="$RUN_OUT" fail "output lacks unsafe refusal: $path" ;;
-    esac
-  done
+  expect_out "$(printf 'checking scripts\nupdated: scripts/delete.sh\nupdated: scripts/repeat.sh\nupdated: scripts/shuffle.sh\ntidying card\nlisting games\nchecking system\nfailed: linux/../../outside/keep.nes (unsafe path)\nfailed: linux/link/keep.nes (unsafe path)\nchecking cores\nchecking game files\nfailed: games/NES/../../saves/keep (unsafe path)\nupdated: games/NES/boot0.rom\n3 failed')" "unsafe-paths output"
   if [ "$(cat "$CARD/saves/keep")" != "save" ]; then
     fail "save file changed by unsafe run"
   fi
@@ -669,10 +649,7 @@ test_bad_manifests_block_content_but_not_scripts_or_cache() (
       if [ "$RUN_RC" -eq 0 ]; then
         TEST_DETAIL="$RUN_OUT" fail "bad manifest accepted ($ctx)"
       fi
-      case "$RUN_OUT" in
-        *"failed: file lists"*) ;;
-        *) TEST_DETAIL="$RUN_OUT" fail "output lacks failed: file lists ($ctx)" ;;
-      esac
+      RUN_OUT="$(printf '%s\n' "$RUN_OUT" | sed -n '/^tidying/,$p')" expect_out "$(printf 'tidying card\nlisting games\nchecking system\nfailed: file lists')" "bad manifest output ($ctx)"
       if [ "$(cat "$CARD/MiSTer")" != "old" ]; then
         TEST_DETAIL="$RUN_OUT" fail "MiSTer changed under bad manifest ($ctx)"
       fi
@@ -695,21 +672,21 @@ fi
 # Launch helpers: the fixture scripts write load commands to $COMMAND.
 run_shuffle() {
   set +e
-  RUN_OUT="$(bash "$CARD/scripts/shuffle.sh" 2>&1)"
+  RUN_OUT="$(timeout 60 bash "$CARD/scripts/shuffle.sh" 2>&1)"
   RUN_RC=$?
   set -e
 }
 
 run_repeat() {
   set +e
-  RUN_OUT="$(bash "$CARD/scripts/repeat.sh" 2>&1)"
+  RUN_OUT="$(timeout 60 bash "$CARD/scripts/repeat.sh" 2>&1)"
   RUN_RC=$?
   set -e
 }
 
 run_delete() {
   set +e
-  RUN_OUT="$(bash "$CARD/scripts/delete.sh" 2>&1)"
+  RUN_OUT="$(timeout 60 bash "$CARD/scripts/delete.sh" 2>&1)"
   RUN_RC=$?
   set -e
 }
