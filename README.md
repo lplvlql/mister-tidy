@@ -2,7 +2,7 @@
 
 mister-tidy puts console launchers directly in the MiSTer boot menu.
 
-## Install
+## Run
 
 **Back up your SD card first.** Every update deletes files outside the layout below, including anything you add later.
 
@@ -10,7 +10,7 @@ Copy `scripts/update.sh` to the SD card’s `scripts/` folder and run it from th
 
 Downloads are not authenticated, because MiSTer Linux has no CA bundle. Cores, system files and BIOS are checked against an MD5 list, but that list and the scripts are trusted as received. Use a network you trust.
 
-## Scripts menu
+### Scripts menu
 
 | Script | Action |
 | --- | --- |
@@ -21,7 +21,7 @@ Downloads are not authenticated, because MiSTer Linux has no CA bundle. Cores, s
 
 `update.sh` shows what it updates and ends with `done` only if nothing failed.
 
-## Card layout
+### Card layout
 
 ```text
 /
