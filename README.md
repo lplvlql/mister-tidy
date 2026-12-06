@@ -1,6 +1,6 @@
-# Mister Tidy
+# mister-tidy
 
-Mister Tidy puts console launchers directly in the MiSTer boot menu.
+mister-tidy puts console launchers directly in the MiSTer boot menu.
 
 ## Install
 
