@@ -14,9 +14,6 @@ checking cores
 checking game files
 done"
 
-PASS=0
-FAIL=0
-
 fail() {
   echo "FAIL: $1" >&2
   if [ -n "${TEST_DETAIL:-}" ]; then
@@ -472,21 +469,6 @@ test_sync_installs_wanted_files_only() (
   pass "sync installs wanted files only"
 )
 
-if test_wrong_targets_are_refused_untouched; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
-if test_tidy_keeps_only_allowed_content_and_is_stable; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
-if test_cache_lists_playable_games_only; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 test_new_updater_does_everything_in_one_run() (
   BASE=""; CARD=""; REMOTE=""
   trap 'rm -rf "${BASE:-}"' EXIT
@@ -523,11 +505,6 @@ test_new_updater_does_everything_in_one_run() (
   pass "new updater does everything in one run"
 )
 
-if test_sync_installs_wanted_files_only; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 test_failed_files_keep_their_originals() (
   BASE=""; CARD=""; REMOTE=""
   trap 'rm -rf "${BASE:-}"' EXIT
@@ -574,11 +551,6 @@ test_failed_files_keep_their_originals() (
   pass "failed files keep their originals"
 )
 
-if test_new_updater_does_everything_in_one_run; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 test_unsafe_manifest_paths_are_refused() (
   BASE=""; CARD=""; REMOTE=""
   trap 'rm -rf "${BASE:-}"' EXIT
@@ -612,11 +584,6 @@ test_unsafe_manifest_paths_are_refused() (
   pass "unsafe manifest paths are refused"
 )
 
-if test_failed_files_keep_their_originals; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 test_bad_manifests_block_content_but_not_scripts_or_cache() (
   BASE=""; CARD=""; REMOTE=""
   trap 'rm -rf "${BASE:-}"' EXIT
@@ -669,11 +636,6 @@ test_bad_manifests_block_content_but_not_scripts_or_cache() (
   pass "bad manifests block content but not scripts or cache"
 )
 
-if test_unsafe_manifest_paths_are_refused; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 # Launch helpers: the fixture scripts write load commands to $COMMAND.
 run_shuffle() {
   set +e
@@ -831,21 +793,6 @@ EOF2
   pass "other families launch and delete"
 )
 
-if test_bad_manifests_block_content_but_not_scripts_or_cache; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
-if test_shuffle_plays_every_existing_game_before_repeating; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
-if test_other_families_launch_and_delete; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 write_mgl() {
   printf '<file path="%s"/>' "$1" > "$CARD/scripts/.mgl"
 }
@@ -929,16 +876,6 @@ test_delete_refuses_anything_outside_games() (
   pass "delete refuses anything outside games"
 )
 
-if test_shuffle_repeat_delete_handle_odd_names; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
-if test_delete_removes_all_discs_and_tracks_only; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
 test_update_killed_at_any_step_recovers() (
   BASE=""; CARD=""; REMOTE=""
   trap '/bin/rm -rf "${BASE:-}"' EXIT
@@ -959,9 +896,7 @@ test_update_killed_at_any_step_recovers() (
   START="$BASE/start"
   /bin/rm -rf "$START"
   /bin/cp -R "$CARD" "$START"
-  COUNT="$BASE/count"
-  : > "$COUNT"
-  PIDFILE="$BASE/pid"
+  # Wrapped tools count their calls in STEP_DIR and kill the updater at call KILL_AT.
   mkdir -p "$BASE/bin"
   for tool in curl mv rm; do
     real="$(command -v "$tool")"
@@ -969,79 +904,86 @@ test_update_killed_at_any_step_recovers() (
 #!/bin/bash
 "$real" "\$@"
 rc=\$?
-echo >> "$COUNT"
-if [ -n "\${KILL_AT:-}" ]; then
-  pid="\$(cat "$PIDFILE" 2>/dev/null || true)"
-  if [ -n "\$pid" ] && [ "\$(wc -l < "$COUNT")" -ge "\$KILL_AT" ]; then
-    kill -9 "\$pid" 2>/dev/null || true
-  fi
+echo >> "\$STEP_DIR/count"
+if [ -n "\${KILL_AT:-}" ] && [ "\$(wc -l < "\$STEP_DIR/count")" -ge "\$KILL_AT" ]; then
+  kill -9 "\$(cat "\$STEP_DIR/pid")" 2>/dev/null || true
 fi
 exit \$rc
 EOF
     chmod 755 "$BASE/bin/$tool"
   done
-  SAVED_PATH="$PATH"
-  run_repo
+  export STEP_DIR="$BASE"
+  : > "$STEP_DIR/count"
+  PATH="$BASE/bin:$PATH" run_repo
   if [ "$RUN_RC" -ne 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "initial clean run failed"
   fi
   snapshot_tree "$CARD" "$BASE/final"
-  export PATH="$BASE/bin:$SAVED_PATH"
-  step=0
-  while [ "$step" -lt 100 ]; do
-    step=$((step + 1))
-    /bin/rm -rf "$CARD"
-    /bin/cp -R "$START" "$CARD"
-    : > "$COUNT"
-    /bin/rm -f "$PIDFILE"
-    export KILL_AT="$step"
-    set +e
-    bash "$SOURCE/update.sh" "$CARD" >"$BASE/out" 2>&1 &
-    echo "$!" > "$PIDFILE"
-    wait "$(cat "$PIDFILE")"
-    RC=$?
-    set -e
-    unset KILL_AT
-    for f in saves/a.sav savestates/a.ss config/a.cfg games/NES/a.nes; do
-      if [ ! -e "$CARD/$f" ]; then
-        TEST_DETAIL="$(cat "$BASE/out")" fail "step $step lost $f"
-      fi
-    done
-    content="$(cat "$CARD/MiSTer")"
-    if [ "$content" != "old" ] && [ "$content" != "new MiSTer" ]; then
-      TEST_DETAIL="$content" fail "step $step MiSTer is neither old nor new"
-    fi
-    if [ -z "$(ls "$CARD"/NES_*.rbf 2>/dev/null)" ]; then
-      TEST_DETAIL="$(cat "$BASE/out")" fail "step $step has no NES core"
-    fi
-    PATH="$SAVED_PATH" run_repo
-    if [ "$RUN_RC" -ne 0 ]; then
-      TEST_DETAIL="$RUN_OUT" fail "step $step recovery run failed"
-    fi
-    snapshot_tree "$CARD" "$BASE/after"
-    if ! cmp -s "$BASE/final" "$BASE/after"; then
-      TEST_DETAIL="$(diff "$BASE/final" "$BASE/after" | head -20)" fail "step $step recovery differs"
-    fi
-    if [ "$RC" -eq 0 ]; then
-      break
-    fi
-  done
-  if [ "$step" -le 10 ] || [ "$step" -ge 99 ]; then
-    fail "kill sweep ended at step $step, want 10 < step < 99"
+  steps=$(($(wc -l < "$BASE/count")))
+  if [ "$steps" -le 10 ] || [ "$steps" -ge 99 ]; then
+    fail "clean run made $steps tool calls, want 10 < calls < 99"
   fi
+  # One kill per tool call, each on its own copy of the card, all at once.
+  pids=""
+  step=0
+  while [ "$step" -lt "$steps" ]; do
+    step=$((step + 1))
+    (
+      STEP_DIR="$BASE/step$step"
+      CARD="$STEP_DIR/card"
+      mkdir "$STEP_DIR"
+      /bin/cp -R "$START" "$CARD"
+      : > "$STEP_DIR/count"
+      KILL_AT="$step" PATH="$BASE/bin:$PATH" \
+        bash -c 'echo $$ > "$STEP_DIR/pid"; exec bash "$0" "$1"' \
+        "$SOURCE/update.sh" "$CARD" > "$STEP_DIR/out" 2>&1 || :
+      for f in saves/a.sav savestates/a.ss config/a.cfg games/NES/a.nes; do
+        if [ ! -e "$CARD/$f" ]; then
+          TEST_DETAIL="$(cat "$STEP_DIR/out")" fail "step $step lost $f"
+        fi
+      done
+      content="$(cat "$CARD/MiSTer")"
+      if [ "$content" != "old" ] && [ "$content" != "new MiSTer" ]; then
+        TEST_DETAIL="$content" fail "step $step MiSTer is neither old nor new"
+      fi
+      if [ -z "$(ls "$CARD"/NES_*.rbf 2>/dev/null)" ]; then
+        TEST_DETAIL="$(cat "$STEP_DIR/out")" fail "step $step has no NES core"
+      fi
+      run_repo
+      if [ "$RUN_RC" -ne 0 ]; then
+        TEST_DETAIL="$RUN_OUT" fail "step $step recovery run failed"
+      fi
+      snapshot_tree "$CARD" "$STEP_DIR/after"
+      if ! cmp -s "$BASE/final" "$STEP_DIR/after"; then
+        TEST_DETAIL="$(diff "$BASE/final" "$STEP_DIR/after" | head -20)" fail "step $step recovery differs"
+      fi
+    ) &
+    pids="$pids $!"
+  done
+  for pid in $pids; do
+    wait "$pid" || fail "kill sweep failed"
+  done
   pass "update killed at any step recovers"
 )
 
-if test_delete_refuses_anything_outside_games; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
-if test_update_killed_at_any_step_recovers; then
-  PASS=$((PASS + 1))
-else
-  FAIL=$((FAIL + 1))
-fi
+# Each test builds its own temp card, so they all run at once.
+RESULTS="$(mktemp -d "${TMPDIR:-/tmp}/mister-tidy-results-XXXXXX")"
+trap 'rm -rf "$RESULTS"' EXIT
+TESTS="$(declare -F | sed -n 's/^declare -f \(test_.*\)$/\1/p')"
+for t in $TESTS; do
+  { "$t" > "$RESULTS/$t" 2>&1 || : > "$RESULTS/$t.failed"; } &
+done
+wait
+PASS=0
+FAIL=0
+for t in $TESTS; do
+  cat "$RESULTS/$t"
+  if [ -e "$RESULTS/$t.failed" ]; then
+    FAIL=$((FAIL + 1))
+  else
+    PASS=$((PASS + 1))
+  fi
+done
 
 echo "pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ]
