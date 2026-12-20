@@ -4,6 +4,7 @@
 
 - `scripts/`: the shell scripts for a MiSTer SD card.
 - `tests/`: their tests, run from the Mac.
+- `docs/scripts.md`: what each script does and the card layout.
 
 ## Commands
 
@@ -12,6 +13,6 @@
 ## Rules
 
 - The scripts run on MiSTer Linux: bash and the tools MiSTer Linux ships.
-- `update.sh` deletes anything outside the card layout in the README; keep that
-  layout and the README in step.
+- `update.sh` deletes anything outside the card layout in `docs/scripts.md`; keep
+  that layout and the doc in step.
 - Never run the scripts against a real card without the owner's say-so.

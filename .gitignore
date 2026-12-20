@@ -1,6 +1,7 @@
-.*
-!/.gitignore
 .DS_Store
 build/
+__pycache__/
+.cache/
+.venv/
 node_modules/
 .env
