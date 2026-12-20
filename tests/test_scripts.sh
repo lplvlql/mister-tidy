@@ -180,7 +180,10 @@ EOF
       TEST_DETAIL="$(diff "$SNAP" "$AFTER" | head -20)" fail "wrong target changed tree: [$target]"
     fi
   done
-  export FAKE_MOUNT=" $CARD/"
+  mv "$CARD" "$BASE/card with spaces"
+  CARD="$BASE/card with spaces"
+  snapshot_tree "$BASE" "$SNAP"
+  export FAKE_MOUNT=" $BASE/card\\040with\\040spaces/"
   set +e
   RUN_OUT="$(PATH="$BASE/bin:$PATH" timeout 60 bash "$CARD/scripts/update.sh" 2>&1)"
   RUN_RC=$?

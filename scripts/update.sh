@@ -73,7 +73,16 @@ for dir in "${ROOT_DIRS[@]}" "${GAME_DIRS[@]/#/games/}"; do
   [[ ! -L "$path" && ( ! -e "$path" || -d "$path" ) ]] || refuse "not a normal folder: $path"
 done
 # Deleting a mount point would empty whatever is mounted there.
-! grep -qsF " $ROOT/" /proc/mounts || refuse "unmount drives inside $ROOT"
+# Linux escapes whitespace and backslashes in /proc/mounts.
+mount_root=${ROOT//\\/\\134}
+mount_root=${mount_root// /\\040}
+mount_root=${mount_root//$'\t'/\\011}
+mount_root=${mount_root//$'\n'/\\012}
+if grep -qsF " $mount_root/" /proc/mounts; then
+  refuse "unmount drives inside $ROOT"
+elif [[ $? != 1 && $OSTYPE == linux* ]]; then
+  refuse "cannot check mounts inside $ROOT"
+fi
 
 CACHE_FILE="$ROOT/scripts/.cache"
 FAILURES=0
