@@ -33,3 +33,10 @@ Supported core families: `GBA`, `Gameboy`, `MegaCD`, `MegaDrive`, `N64`, `NES`, 
 
 The scripts keep their state in `scripts/`: `.cache`, `.shuffle` and `.mgl`.
 
+## Mounted drives
+
+`update.sh` looks in `/proc/mounts` for drives inside the card at the start and again before each delete from the card layout. It can still miss a drive that:
+
+- is mounted while a folder is being deleted
+- is listed under another path, because the card itself is mounted in two places
+- is listed with an accented letter in another case, if the system has no UTF-8 locale

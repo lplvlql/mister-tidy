@@ -65,8 +65,10 @@ refuse() {
 # Validate the card before changing anything.
 ROOT="${1-$(dirname -- "${BASH_SOURCE[0]}")/..}"
 [[ -n "$ROOT" && -d "$ROOT" ]] || refuse "no such folder: $ROOT"
-ROOT="$(cd -- "$ROOT" && pwd -P)"
-[[ "$ROOT" != / && "$ROOT" != "$(cd -- "$HOME" && pwd -P)" &&
+# $(pwd) would drop a newline ending the name and point at another folder.
+cd -P -- "$ROOT" >/dev/null
+ROOT="$PWD"
+[[ ! "$ROOT" -ef / && ! "$ROOT" -ef "$HOME" &&
    -f "$ROOT/MiSTer" && -f "$ROOT/menu.rbf" ]] || refuse "not a MiSTer card: $ROOT"
 for dir in "${ROOT_DIRS[@]}" "${GAME_DIRS[@]/#/games/}"; do
   path="$ROOT/$dir"
@@ -78,17 +80,22 @@ mount_root=${ROOT//\\/\\134}
 mount_root=${mount_root// /\\040}
 mount_root=${mount_root//$'\t'/\\011}
 mount_root=${mount_root//$'\n'/\\012}
-if grep -qsF " $mount_root/" /proc/mounts; then
-  refuse "unmount drives inside $ROOT"
-elif [[ $? != 1 && $OSTYPE == linux* ]]; then
-  refuse "cannot check mounts inside $ROOT"
-fi
+refuse_mounts() {
+  if grep -qsiF " $mount_root/" /proc/mounts; then
+    refuse "unmount drives inside $ROOT"
+  elif [[ $? != 1 && $OSTYPE == linux* ]]; then
+    refuse "cannot check mounts inside $ROOT"
+  fi
+}
+refuse_mounts
 
 CACHE_FILE="$ROOT/scripts/.cache"
 FAILURES=0
 UPDATED=""
 
+# Check again each time: a drive may have been mounted since the start.
 remove() {
+  refuse_mounts
   rm -rf -- "$1"
   echo "removed: ${1#"$ROOT"/}"
 }

@@ -159,18 +159,21 @@ test_wrong_targets_are_refused_untouched() (
   write_file "$HOME_DIR/menu.rbf"
   write_file "$BASE/half/MiSTer"
   write_file "$BASE/half2/menu.rbf"
+  write_file "$BASE/twin/MiSTer"
+  write_file "$BASE/twin/menu.rbf"
+  mkdir "$BASE/twin"$'\n'
   ln -s "$HOME_DIR" "$BASE/alias"
   write_file "$CARD/extra"
   mkdir -p "$BASE/bin"
   cat > "$BASE/bin/grep" <<'EOF'
 #!/bin/bash
-[[ "$*" == *"$FAKE_MOUNT"*/proc/mounts ]]
+exec /usr/bin/grep "${@/#\/proc\/mounts/$FAKE_MOUNTS}"
 EOF
   chmod 755 "$BASE/bin/grep"
   SNAP="$(mktemp "${TMPDIR:-/tmp}/snap-XXXXXX")"
   AFTER="$(mktemp "${TMPDIR:-/tmp}/after-XXXXXX")"
   snapshot_tree "$BASE" "$SNAP"
-  for target in "" "/" "///" "$HOME_DIR" "$BASE/alias" "$BASE/half" "$BASE/half2" "$BASE/missing"; do
+  for target in "" "/" "///" "$HOME_DIR" "$BASE/alias" "$BASE/half" "$BASE/half2" "$BASE/missing" "$BASE/twin"$'\n'; do
     run_card "$target"
     if [ "$RUN_RC" -eq 0 ]; then
       TEST_DETAIL="$RUN_OUT" fail "wrong target accepted: [$target]"
@@ -182,13 +185,14 @@ EOF
   done
   mv "$CARD" "$BASE/card with spaces"
   CARD="$BASE/card with spaces"
+  export FAKE_MOUNTS="$BASE/mounts"
+  # exFAT ignores case, so the mount may be listed in another one.
+  printf '%s\n' "/dev/sda1 $BASE/CARD\\040with\\040spaces/games exfat rw 0 0" > "$FAKE_MOUNTS"
   snapshot_tree "$BASE" "$SNAP"
-  export FAKE_MOUNT=" $BASE/card\\040with\\040spaces/"
   set +e
   RUN_OUT="$(PATH="$BASE/bin:$PATH" timeout 60 bash "$CARD/scripts/update.sh" 2>&1)"
   RUN_RC=$?
   set -e
-  unset FAKE_MOUNT
   if [ "$RUN_RC" -eq 0 ]; then
     TEST_DETAIL="$RUN_OUT" fail "mounted card accepted"
   fi
@@ -215,6 +219,23 @@ EOF
       mkdir -p "$CARD/games"
     fi
   done
+  # A drive mounted during the downloads must stop the tidy.
+  mv "$FAKE_MOUNTS" "$BASE/late"
+  : > "$FAKE_MOUNTS"
+  cat > "$BASE/bin/curl" <<'EOF'
+#!/bin/bash
+cp "${FAKE_MOUNTS%/*}/late" "$FAKE_MOUNTS"
+exec /usr/bin/curl "$@"
+EOF
+  chmod 755 "$BASE/bin/curl"
+  set +e
+  RUN_OUT="$(PATH="$BASE/bin:$PATH" timeout 60 bash "$CARD/scripts/update.sh" 2>&1)"
+  RUN_RC=$?
+  set -e
+  if [ "$RUN_RC" -eq 0 ] || [ ! -f "$CARD/extra" ] ||
+      [[ "$RUN_OUT" != *"tidying card"*"stopped: unmount drives inside $CARD" ]]; then
+    TEST_DETAIL="$RUN_OUT" fail "late mount did not stop the tidy"
+  fi
   pass "wrong targets are refused untouched"
 )
 
