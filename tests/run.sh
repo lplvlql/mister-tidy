@@ -1,6 +1,6 @@
 #!/bin/bash
 # Shell tests for the MiSTer scripts. Run from the Mac against temp cards.
-# Usage: bash tests/test_scripts.sh
+# Usage: bash tests/run.sh
 set -eu
 set -o pipefail 2>/dev/null || true
 

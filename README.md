@@ -13,7 +13,7 @@ Downloads are not authenticated, because MiSTer Linux has no CA bundle. Cores, s
 ## Check
 
 ```sh
-bash tests/test_scripts.sh
+bash tests/run.sh
 ```
 
 ## Docs

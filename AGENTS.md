@@ -8,7 +8,7 @@
 
 ## Commands
 
-- Check: `bash tests/test_scripts.sh`.
+- Check: `bash tests/run.sh`.
 - Final test, danger: the check above is it. It runs the scripts on made-up card folders and tests that
   nothing inside the card layout is deleted.
 
